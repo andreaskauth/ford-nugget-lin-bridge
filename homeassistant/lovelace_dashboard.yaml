@@ -1,7 +1,11 @@
 ###############################################################################
-# Beispiel Lovelace Dashboard für Nugget LIN-Bus Bridge
+# Beispiel-Dashboard für die Nugget LIN Bridge (ab Firmware v11)
 #
-# Speicherort: Settings → Dashboards → Neues Dashboard → "Raw configuration"
+# Einfügen: Einstellungen → Dashboards → Neues Dashboard → ⋮ → Rohkonfiguration
+#
+# Die Entitäts-IDs entstehen aus dem Gerätenamen "Ford Nugget LIN-Bus" und dem
+# Entitätsnamen (ä/ö/ü werden zu a/o/u, ß zu ss). Wer Entitäten umbenannt hat,
+# muss die IDs anpassen: Einstellungen → Geräte → Ford Nugget LIN-Bus.
 ###############################################################################
 
 title: Ford Nugget
@@ -9,37 +13,57 @@ views:
   - title: Übersicht
     icon: mdi:rv-truck
     cards:
-      # Temperatur-Karte
+      # Meldungen
+      - type: entities
+        title: Meldungen
+        icon: mdi:alert-octagon
+        entities:
+          - entity: sensor.ford_nugget_lin_bus_storung
+            name: Störung
+          - entity: button.ford_nugget_lin_bus_alarm_quittieren
+            name: Quittieren
+          - entity: switch.ford_nugget_lin_bus_summer_nachtmodus
+            name: Nachtmodus
+          - entity: sensor.ford_nugget_lin_bus_frostwachter
+            name: Frostwächter
+          - entity: sensor.ford_nugget_lin_bus_bus_betriebsart
+            name: Bus
+
+      # Temperaturen
       - type: glance
         title: Temperaturen
         entities:
-          - entity: sensor.nugget_t_innen
+          - entity: sensor.ford_nugget_lin_bus_innentemperatur
             name: Innen
-          - entity: sensor.nugget_t_aussen
+          - entity: sensor.ford_nugget_lin_bus_aussentemperatur
             name: Außen
-          - entity: sensor.nugget_t_kuehlbox
+          - entity: sensor.ford_nugget_lin_bus_kuhlbox_temperatur
             name: Kühlbox
-          - entity: sensor.nugget_t_auslass
+          - entity: sensor.ford_nugget_lin_bus_standheizung_auslass
             name: Heizung
 
-      # Heizung
+      # Standheizung
       - type: entities
         title: Standheizung
         icon: mdi:fire
         entities:
-          - entity: switch.nugget_heizung
-          - entity: number.nugget_heiz_soll
-            name: Soll-Temperatur
-          - entity: sensor.nugget_heiz_status
-            name: Status
-          - entity: sensor.nugget_heiz_fehler
-            name: Fehlercode
+          - entity: switch.ford_nugget_lin_bus_standheizung
+          - entity: number.ford_nugget_lin_bus_standheizung_solltemperatur
+            name: Solltemperatur
+          - entity: select.ford_nugget_lin_bus_standheizung_modus
+            name: Modus
+          - entity: sensor.ford_nugget_lin_bus_standheizung_status
+            name: Rückmeldung
+          - entity: sensor.ford_nugget_lin_bus_standheizung_uberwachung
+            name: Überwachung
+          - entity: sensor.ford_nugget_lin_bus_standheizung_fehler
+            name: Fehler
 
       # Wasser
       - type: vertical-stack
         cards:
           - type: gauge
-            entity: sensor.nugget_wasser_frisch
+            entity: sensor.ford_nugget_lin_bus_frischwasser
             name: Frischwasser
             min: 0
             max: 100
@@ -48,46 +72,40 @@ views:
               yellow: 25
               red: 0
           - type: gauge
-            entity: sensor.nugget_wasser_grau
+            entity: sensor.ford_nugget_lin_bus_grauwasser
             name: Grauwasser
             min: 0
             max: 100
             severity:
               green: 0
-              yellow: 60
-              red: 80
+              yellow: 50
+              red: 75
           - type: entities
             entities:
-              - entity: switch.nugget_pumpe
-              - entity: sensor.nugget_wasser_hahn
+              - entity: switch.ford_nugget_lin_bus_wasserpumpe
+                name: Pumpe freigegeben
+              - entity: sensor.ford_nugget_lin_bus_wasserhahn
+                name: Wasserhahn
 
       # Kühlbox
       - type: entities
         title: Kühlbox
         icon: mdi:snowflake
         entities:
-          - entity: switch.nugget_kuehlbox
-          - entity: number.nugget_kuehl_stufe
-          - entity: sensor.nugget_kuehl_komp
+          - entity: switch.ford_nugget_lin_bus_kuhlbox
+          - entity: number.ford_nugget_lin_bus_kuhlbox_stufe
+            name: Stufe
+          - entity: sensor.ford_nugget_lin_bus_kompressor
             name: Kompressor
-          - entity: sensor.nugget_t_kuehlbox
+          - entity: sensor.ford_nugget_lin_bus_kuhlbox_temperatur
             name: Temperatur
-
-      # Licht
-      - type: entities
-        title: Licht
-        icon: mdi:lightbulb
-        entities:
-          - entity: switch.nugget_licht
-          - entity: number.nugget_licht_hell
-            name: Helligkeit
 
       # Batterie
       - type: vertical-stack
         cards:
           - type: gauge
-            entity: sensor.nugget_batt_soc
-            name: Ladestand
+            entity: sensor.ford_nugget_lin_bus_batterie_soc
+            name: Ladezustand
             min: 0
             max: 100
             severity:
@@ -95,37 +113,28 @@ views:
               yellow: 30
               red: 20
           - type: entities
-            title: Batterie (Hella IBS)
+            title: Batterie
             entities:
-              - entity: sensor.nugget_batt_volt
-              - entity: sensor.nugget_batt_amp
-              - entity: sensor.nugget_batt_soh
-              - entity: sensor.nugget_batt_temp
+              - entity: sensor.ford_nugget_lin_bus_batterie_spannung
+              - entity: sensor.ford_nugget_lin_bus_batterie_strom
+              - entity: sensor.ford_nugget_lin_bus_batterie_soh
+              - entity: sensor.ford_nugget_lin_bus_batterie_temperatur
 
-      # Solar
+      # Landstrom
       - type: entities
-        title: Solar
-        icon: mdi:solar-power
-        entities:
-          - entity: sensor.nugget_solar_strom
-          - entity: sensor.nugget_solar_spannung
-          - entity: sensor.nugget_solar_modus
-
-      # Ladegerät
-      - type: entities
-        title: Ladegerät (230V)
+        title: Landstrom
         icon: mdi:ev-station
         entities:
-          - entity: binary_sensor.nugget_ladegeraet
-            name: 230V Anschluss
-          - entity: sensor.nugget_charger_strom
-          - entity: sensor.nugget_charger_spannung
+          - entity: sensor.ford_nugget_lin_bus_ladegeraet_status
+            name: Ladegerät
+          - entity: sensor.ford_nugget_lin_bus_ladegeraet_strom
+            name: Ladestrom
 
       # Fahrzeug
       - type: glance
         title: Fahrzeug
         entities:
-          - entity: sensor.nugget_zuendung
+          - entity: sensor.ford_nugget_lin_bus_zundung
             name: Zündung
-          - entity: sensor.nugget_motor
+          - entity: sensor.ford_nugget_lin_bus_motor
             name: Motor
