@@ -6,7 +6,7 @@ Vielen Dank für dein Interesse! Beiträge in jeder Form sind willkommen.
 
 ### 🐛 Bugs melden
 
-Nutze die [Issue Templates](https://github.com/USERNAME/nugget-lin-bridge/issues/new/choose) und gib so viele Informationen wie möglich:
+Nutze die [Issue Templates](https://github.com/andreaskauth/ford-nugget-lin-bridge/issues/new/choose) und gib so viele Informationen wie möglich:
 
 - Firmware-Version
 - Verwendete Hardware (ESP32-Variante, LIN-Converter)
@@ -54,7 +54,7 @@ Besonders wertvoll sind:
 
 Wenn du einen Frame dekodiert hast:
 
-1. Eintrag in [docs/protocol/frames.md](docs/protocol/frames.md) hinzufügen
+1. Eintrag in [docs/protocol/README.md](docs/protocol/README.md) hinzufügen
 2. Quelle der Information angeben (eigene Messung, Community, Datenblatt)
 3. Verifikations-Status angeben (vermutet / teilweise / verifiziert)
 4. Beispiel-Daten mit Erklärung
@@ -65,4 +65,4 @@ Sei freundlich und respektvoll. Wir sind alle Hobbyisten die unser Hobby teilen.
 
 ## Fragen?
 
-Öffne eine [Discussion](https://github.com/USERNAME/nugget-lin-bridge/discussions) — keine Frage ist zu klein!
+Öffne eine [Discussion](https://github.com/andreaskauth/ford-nugget-lin-bridge/discussions) — keine Frage ist zu klein!
