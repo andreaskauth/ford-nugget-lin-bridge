@@ -1,114 +1,86 @@
-# Home Assistant Integration
+# Home Assistant
 
-## Voraussetzungen
+Die Firmware meldet sich per MQTT-Discovery als Gerät „Ford Nugget LIN-Bus". Discovery-Präfix ist `homeassistant`, die Geräte-ID `nugget`.
 
-- Home Assistant 2024.x oder neuer
-- Mosquitto MQTT Broker (Add-on oder extern)
-- ESP32 mit konfiguriertem MQTT (über Captive Portal)
+## Themen
 
-## Auto-Discovery
+| Thema | Inhalt |
+|---|---|
+| `homeassistant/nugget/state` | alle Messwerte als JSON, alle 5 s |
+| `homeassistant/nugget/status` | `online` / `offline` (Last Will) |
+| `homeassistant/nugget/<name>/state` | Zustand der Schalter und Stellwerte |
+| `homeassistant/nugget/<name>/set` | Befehle |
 
-Die Bridge sendet automatisch MQTT Discovery Nachrichten unter:
-```
-homeassistant/sensor/nugget_<sensor>/config
-homeassistant/binary_sensor/nugget_<sensor>/config
-homeassistant/switch/nugget_<sensor>/config
-homeassistant/number/nugget_<sensor>/config
-```
+`<name>`: `heizung`, `kuehlbox`, `pumpe`, `summer_nacht` (jeweils `ON`/`OFF`), `heiz_soll` (15 bis 28), `kuehl_stufe` (1 bis 5), `heiz_modus` (`COMFORT`/`INTENSIV`), `alarm_quittieren` (`PRESS`).
 
-Nach dem ersten Start erscheinen alle Entities unter:
-**Einstellungen → Geräte & Dienste → MQTT → Ford Nugget LIN-Bus**
+Befehle wirken nur, wenn der ESP Master ist. Im Mithör-Betrieb zeigen die Schalter, was das Display gerade sendet.
 
-## Verfügbare Entities
+## Entitäten
 
-### Sensoren
+| Schlüssel | Name | Einheit |
+|---|---|---|
+| `t_innen`, `t_aussen`, `t_kuehlbox` | Innen-, Außen-, Kühlboxtemperatur | °C |
+| `t_auslass` | Standheizung Auslass | °C |
+| `wasser_frisch`, `wasser_grau` | Füllstände in Schritten von 25 | % |
+| `wasser_hahn` | `OFFEN` / `ZU` | |
+| `zuendung`, `motor` | `AN` / `AUS` | |
+| `heiz_status` | `AUS`, `AN`, `NACHLAUF`, `UMLUFT`, `unbekannt` | |
+| `heiz_fehler` | `--`, Fehlerklasse oder `Keine Antwort` | |
+| `heiz_ueberwachung` | `--`, `wartet auf Rückmeldung`, `bestätigt`, `ALARM: …` | |
+| `frost_status` | `AUS`, `BEREIT`, `FROST: …`, `ALARM: …` | |
+| `bus_modus` | `Master`, `Mithören`, `Bus still` | |
+| `stoerung` | `--` oder die laufenden Störungen, durch `; ` getrennt, siehe [meldungen.md](meldungen.md) | |
+| `kuehl_komp`, `kuehl_stufe` | Kompressor, Stufe | |
+| `batt_volt`, `batt_amp`, `batt_soc`, `batt_soh`, `batt_temp` | Batteriesensor | V, A, %, %, °C |
+| `batt_cap`, `batt_maxcap`, `batt_cfgcap`, `batt_cal` | Kapazitäten, Kalibrierung | Ah |
+| `charger_status`, `charger_strom`, `charger_spannung` | Ladegerät, nur mit Landstrom | A, V |
+| `solar_*` | vorhanden, aber ohne Werte | |
+| `sys_heap`, `sys_rssi`, `sys_uptime` | Diagnose | |
 
-| Entity | Beschreibung | Einheit |
-|--------|--------------|---------|
-| `sensor.nugget_t_innen` | Innentemperatur | °C |
-| `sensor.nugget_t_aussen` | Außentemperatur | °C |
-| `sensor.nugget_t_kuehlbox` | Kühlbox-Temperatur | °C |
-| `sensor.nugget_t_auslass` | Heizung Auslasstemperatur | °C |
-| `sensor.nugget_wasser_frisch` | Frischwasser-Stand | % |
-| `sensor.nugget_wasser_grau` | Grauwasser-Stand | % |
-| `sensor.nugget_wasser_hahn` | Wasserhahn Status | offen/zu |
-| `sensor.nugget_zuendung` | Zündung | AN/AUS |
-| `sensor.nugget_motor` | Motor | LÄUFT/AUS |
-| `sensor.nugget_heiz_status` | Heizung Status | - |
-| `sensor.nugget_heiz_fehler` | Heizung Fehlercode | - |
-| `sensor.nugget_kuehl_komp` | Kompressor | LÄUFT/AUS |
-| `sensor.nugget_kuehl_stufe` | Kühlstufe | 0-5 |
-| `sensor.nugget_licht_hell` | Licht Helligkeit | 0-10 |
-| `sensor.nugget_batt_volt` | Batterie Spannung | V |
-| `sensor.nugget_batt_amp` | Batterie Strom | A |
-| `sensor.nugget_batt_soc` | State of Charge | % |
-| `sensor.nugget_batt_soh` | State of Health | % |
-| `sensor.nugget_batt_temp` | Batterie Temperatur | °C |
-| `sensor.nugget_solar_strom` | Solar Ladestrom | A |
-| `sensor.nugget_solar_spannung` | Panel-Spannung | V |
-| `sensor.nugget_solar_modus` | Solar Lademodus | - |
-| `sensor.nugget_charger_status` | Ladegerät Status | - |
-| `sensor.nugget_charger_strom` | Ladegerät Ladestrom | A |
-| `sensor.nugget_charger_spannung` | Ladegerät Spannung | V |
+## Unbekannte Werte
 
-### Schalter
+Kommt ein Wert länger als 3 Sekunden nicht gültig vom Bus, steht er im JSON als `null` und in Home Assistant als `unknown`. Bis v10.3 blieb der letzte Wert stehen oder es kam −99.
 
-| Entity | Beschreibung |
-|--------|--------------|
-| `switch.nugget_heizung` | Standheizung AN/AUS |
-| `switch.nugget_pumpe` | Wasserpumpe AN/AUS |
-| `switch.nugget_licht` | Licht AN/AUS |
-| `switch.nugget_kuehlbox` | Kühlbox AN/AUS |
-
-### Regler
-
-| Entity | Beschreibung | Bereich |
-|--------|--------------|---------|
-| `number.nugget_heiz_soll` | Soll-Temperatur Heizung | 15-28°C |
-| `number.nugget_kuehl_stufe` | Kühlstufe | 1-5 |
-| `number.nugget_licht_hell` | Helligkeit | 1-10 |
-
-## Beispiel-Dashboard
-
-Siehe [homeassistant/lovelace_dashboard.yaml](../homeassistant/lovelace_dashboard.yaml).
-
-## Beispiel-Automatisierungen
-
-Siehe [homeassistant/automations/](../homeassistant/automations/).
-
-Beispiele:
-- Kühlbox Schimmelschutz (Alarm bei Feuchte >75% und Temp >10°C)
-- Ladegerät Status invertieren (Binary Sensor)
-- Heizung bei Unterschreitung einer Mindesttemperatur
-
-## Ladegerät als Binary Sensor
-
-Da die Firmware Strings `"Verbunden"` und `"Nicht verbunden"` sendet, kann ein `binary_sensor` definiert werden:
+Automationen müssen damit umgehen. Dieses Muster ist gefährlich:
 
 ```yaml
-binary_sensor:
-  - platform: mqtt
-    name: "Ladegerät"
-    unique_id: nugget_charger_binary
-    state_topic: "homeassistant/nugget/state"
-    value_template: >
-      {% if value_json.charger_status == 'Verbunden' %}ON{% else %}OFF{% endif %}
-    payload_on: "ON"
-    payload_off: "OFF"
-    icon: mdi:ev-station
-    device_class: plug
+# FALSCH: ein ausgefallener Fühler zählt als 100 °C, die Heizung bleibt aus
+{{ states('sensor.ford_nugget_lin_bus_innentemperatur') | float(default=100) < 4 }}
 ```
 
-## Troubleshooting
+Besser den Ausfall ausdrücklich behandeln:
 
-### Entities erscheinen nicht in HA
+```yaml
+{% set t = states('sensor.ford_nugget_lin_bus_innentemperatur') %}
+{{ t in ['unknown', 'unavailable'] or t | float(100) < 4 }}
+```
 
-1. Prüfen ob MQTT-Verbindung steht: Web-UI `http://nugget.local` zeigt "Bus: aktiv"
-2. MQTT Explorer öffnen und Topic `homeassistant/sensor/nugget_*/config` prüfen
-3. ESP32 neu starten — Discovery wird beim Connect erneut gesendet
+Dazu kommen der Schalter „Summer Nachtmodus" und der Knopf „Alarm quittieren".
 
-### Werte sind veraltet
+## Empfohlene Alarme
 
-- Frame muss tatsächlich auf dem Bus aktiv sein
-- Manche Frames (0x18/0x19) antworten nur bei 230V Anschluss
-- Bus-Scanner in der Web-UI zeigt aktuell antwortende IDs
+- „Störung" ist nicht `--` (fasst die Störungen des ESP zusammen)
+- `frost_status` beginnt mit `FROST` (Frostwächter heizt)
+- das Gerät ist `unavailable`
+
+```yaml
+trigger:
+  - platform: state
+    entity_id: sensor.ford_nugget_lin_bus_storung
+condition:
+  - condition: template
+    value_template: "{{ trigger.to_state.state not in ['--', 'unknown', 'unavailable'] }}"
+action:
+  - service: notify.mobile_app_handy
+    data:
+      title: "Nugget: Störung"
+      message: "{{ trigger.to_state.state }}"
+```
+
+Die Entitäts-ID kann abweichen (aus ö wird o). Unter Einstellungen → Geräte → Ford Nugget LIN-Bus nachsehen.
+
+Benachrichtigungen über mehr als einen Weg schicken. Ein Alarm, der nur per E-Mail kommt, wird nachts nicht gelesen.
+
+## Überwachung von außen
+
+Der ESP kann nicht melden, dass er selbst oder das WLAN im Fahrzeug ausgefallen ist. Dafür braucht es eine zweite Instanz, die das Ausbleiben eines regelmäßigen Lebenszeichens bemerkt, zum Beispiel ein Webhook an Home Assistant zu Hause mit einer Automation, die nach 15 Minuten Stille alarmiert.

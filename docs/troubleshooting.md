@@ -1,138 +1,50 @@
-# Fehlerbehebung
+# Fehlersuche
 
-## Bus-Kommunikation
+Die Karte „Bus" auf der Weboberfläche und die Tabelle „Frames (Diagnose)" reichen für fast alle Fälle.
 
-### Bus zeigt "KEIN SIGNAL"
+## Die Zähler
 
-**Ursachen:**
-1. LIN-Converter nicht angeschlossen oder defekt
-2. 12V-Versorgung fehlt am FST T151
-3. SLP-Pin nicht auf 3V3
-4. RX/TX vertauscht
+| Zähler | Bedeutung | Ursache, wenn er steigt |
+|---|---|---|
+| Köpfe | erkannte Frame-Köpfe | steigt immer; steht er, ist der Bus still |
+| Prüfsummenfehler | Antwort beschädigt oder zu kurz | schlechte Flanken, Masseproblem, zwei Master |
+| Echo fehlt | der ESP hört sein eigenes Senden nicht | Transceiver schläft, TX-Leitung, 12 V am Modul fehlen |
+| Sendefehler | gesendete und zurückgelesene Daten unterscheiden sich | fehlender Pull-up, Kollision mit zweitem Master |
+| Rückfälle | Wechsel von Master zurück ins Mithören | vier Störungen in zwei Sekunden |
+| Master-Starts | Übernahmen der Master-Rolle | |
 
-**Diagnose:**
-1. Spannung am 12V-Eingang des FST T151 messen
-2. Spannung an SLP gegen GND messen (muss 3.3V sein)
-3. ESP32 Serial-Monitor: kommen `[POLL]` Meldungen?
-4. Wenn `[POLL]` da aber keine Antwort: RX/TX am Converter tauschen
+Einzelne Prüfsummenfehler beim Ein- und Ausstecken des Landstroms sind normal.
 
-### Frames werden gesendet aber keine Antworten
+## Störungen und Töne
 
-**Ursache:** ESP32 ist Master-fähig, sendet aber Slaves antworten nicht.
+Was welcher Ton bedeutet und wann er kommt, steht in [meldungen.md](meldungen.md). Unter Einstellungen → „Töne vorspielen" lässt sich jeder Ton anhören.
 
-**Lösung:**
-- Original-Display muss abgeklemmt sein ODER
-- Bus-Master-Modus in der Web-UI aktivieren
+## Betriebsart
 
-## Web-UI
+| Anzeige | Bedeutung |
+|---|---|
+| Mithören | ein anderer Master sendet, der ESP ist passiv |
+| Master | der ESP steuert den Bus |
+| Bus still | kein fremder Master zu sehen und der ESP sendet (noch) nicht |
 
-### nugget.local nicht erreichbar
+„Bus still" in den ersten 8 Sekunden nach dem Start ist normal. Bleibt es dabei, ist der Master-Betrieb in den Einstellungen abgeschaltet.
 
-**Lösung:**
-1. IP-Adresse direkt eingeben (im Router nachschauen)
-2. mDNS auf dem Computer aktiv? (Windows: Bonjour, Android: nativ)
-3. ESP32 im richtigen WLAN?
+## Typische Bilder
 
-### UI lädt aber Werte fehlen
+**Display dran, Werte fehlen, Köpfe steigen nicht.** RX-Leitung (GPIO16), Masse oder 12 V am Transceiver prüfen. Am abgesteckten LIN-Kabel müssen knapp 12 V gegen Masse liegen.
 
-**Ursache:** Browser-Cache oder JavaScript-Fehler.
+**Master, „Echo fehlt" steigt, Betriebsart pendelt.** Der ESP sendet, hört sich aber nicht. GPIO17, GPIO4 (SLP) und die 12 V am Modul prüfen.
 
-**Lösung:**
-1. Strg+F5 (Cache umgehen)
-2. Browser-Konsole (F12) auf Fehler prüfen
-3. ESP32 neu starten
+**Master, „Sendefehler" oder „Prüfsummenfehler" steigen, vor allem bei Kälte.** Master-Pull-up fehlt oder ist zu hochohmig, siehe [hardware.md](hardware.md).
 
-### UI hängt, Bedienelemente reagieren nicht
+**Master, ständige Rückfälle.** Ein zweiter Master ist am Bus, zum Beispiel ein nachgerüstetes Steuermodul. Entfernen oder den ESP auf „nur mithören" stellen.
 
-**Ursache:** Heap-Erschöpfung — passiert wenn Firmware-Patches zu viele kleine String-Allokationen einbauen.
+**Heizung: „ALARM: Heizung antwortet nicht".** Frame 3A fehlt in der Diagnosetabelle. Verkabelung und Sicherung der Heizung prüfen.
 
-**Lösung:**
-- Auf vorherige stabile Version OTA-Update zurück
-- ESP32 neu starten
+**Heizung: „ALARM: kein Start".** Die Heizung antwortet, meldet aber nach 60 s kein „heizt". Fehlerklasse unter „Fehler" ablesen. Blauweißer Rauch über längere Zeit spricht für eine verkokte Brennkammer und gehört in den Service.
 
-## MQTT
+**Füllstände ändern sich nicht.** Das Display stößt die Messung vermutlich mit einem kurzen Puls an (0x01 Byte 0 Bit 0). Die Firmware bildet ihn alle 30 s nach; ob das genügt, ist am Fahrzeug noch nicht bestätigt.
 
-### Sensoren erscheinen nicht in HA
+## Den Bus aufzeichnen
 
-**Diagnose:**
-1. MQTT Explorer öffnen
-2. Topic `homeassistant/sensor/nugget_*/config` prüfen
-3. Topic `homeassistant/nugget/state` prüfen — kommen Werte an?
-
-**Lösungen:**
-- ESP32 neu starten (Discovery wird neu gesendet)
-- MQTT-Broker erreichbar? Test mit `mosquitto_sub -h IP -t '#' -v`
-- HA → Einstellungen → Geräte & Dienste → MQTT → "Konfigurieren" → "MQTT-Nachricht überwachen"
-
-### Werte sind veraltet
-
-- Frame wird auf dem Bus tatsächlich übertragen? Bus-Scanner in Web-UI nutzen
-- Manche Frames antworten nur unter Bedingungen:
-  - `0x18`/`0x19`: Nur bei 230V Anschluss
-  - `0x20`: Nur bei Sonnenschein
-  - `0x39`: Master-Frame, kein Slave antwortet
-
-### Sensor zeigt "Unbekannt" oder "Nicht verbunden"
-
-Normal wenn:
-- Gerät nicht eingeschaltet
-- Bus-Verbindung kurz unterbrochen
-- Gerät hat noch nicht geantwortet seit Start
-
-Timeout vor "Nicht verbunden":
-- Ladegerät 0x19: 30 Sekunden
-
-## Heizung
-
-### Heizung springt zu spät an
-
-**Ursache:** Raumtemperatur wird zu warm gemeldet.
-
-**Lösung:** Offset in Firmware erhöhen (z.B. von -2°C auf -3°C):
-- Datei `firmware/nugget_lin.ino` öffnen
-- Stellen mit `tInnen - 2.0f` suchen
-- Auf `tInnen - 3.0f` ändern
-- Neu kompilieren und OTA hochladen
-
-### Heizung schaltet ständig ab/an
-
-**Ursache:** Hysterese zu klein oder Raumtemperatur schwankt stark.
-
-**Lösung:**
-- Temperatursensor-Position prüfen (nicht in der Nähe der Heizung)
-- Sollwert minimal höher einstellen
-- COMFORT statt INTENSIV Modus nutzen
-
-### Service fällig wird angezeigt
-
-Das ist ein gespeicherter Fehlercode der Eberspächer. Bedeutet:
-- Heizung sollte zum Service
-- Wartung empfohlen (Brennereinsatz reinigen, Düse prüfen)
-
-Code löschen kann nur eine Eberspächer-Werkstatt mit Diagnose-Tool.
-
-## Bekannte Hardware-Probleme
-
-### ESP32 hängt sich auf
-
-**Ursachen:**
-1. Watchdog-Reset durch zu lange Funktionsaufrufe
-2. Stack-Overflow bei verschachtelten Funktionen
-3. Stromversorgung instabil
-
-**Lösung:**
-- Stabile 5V-Versorgung sicherstellen (mind. 500mA)
-- Heap-Größe in v9.9 wurde bereits optimiert
-
-### WLAN-Verbindung bricht ab
-
-- 2.4 GHz nutzen, nicht 5 GHz
-- Bei Mesh-Routern: Roaming kann Probleme machen
-- WiFi-Signal verbessern (Antenne extern)
-
-## Wenn nichts hilft
-
-1. Firmware-Version notieren
-2. Web-UI Serial-Log speichern
-3. Bus-Scanner Ergebnis speichern
-4. Issue auf GitHub öffnen mit allen Infos
+Passt etwas nicht zur Dokumentation, hilft ein Mitschnitt mit der Firmware aus `tools/nugget_lin_mitschnitt`. Sie sendet nie, zeichnet jedes Byte mit Zeitstempel auf und liefert zwei CSV-Dateien zum Herunterladen. Diese Dateien bitte an ein Issue anhängen.
