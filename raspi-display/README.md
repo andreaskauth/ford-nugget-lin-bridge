@@ -148,7 +148,7 @@ chmod +x /home/pi/.xinitrc
 In Home Assistant ein dediziertes Dashboard `nugget` anlegen mit:
 - Großen, touch-freundlichen Cards
 - Direkter Sicht auf wichtigste Werte
-- Steuerung für Heizung, Pumpe, Licht
+- Steuerung für Heizung, Kühlbox und Pumpe
 
 Vorlage in [../homeassistant/lovelace_dashboard.yaml](../homeassistant/lovelace_dashboard.yaml).
 
